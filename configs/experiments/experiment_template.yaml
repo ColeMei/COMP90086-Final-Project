@@ -1,0 +1,93 @@
+# =============================
+# Experiment Config Template
+# =============================
+# How to use:
+#  1) Copy this file and rename it (e.g., exp_my_run.yaml)
+#  2) Edit fields as needed
+#  3) Run:  python scripts/train.py --config configs/experiments/exp_my_run.yaml
+#
+# Notes:
+#  - This repo supports running on EITHER raw/original data or preprocessed data.
+#  - Preprocessing (final method): run the hybrid pipeline first
+#       python scripts/preprocess.py --method hybrid --split all --save-masks
+#  - The dataset loader resolves {split} placeholders to 'train' or 'test'.
+
+name: exp_example
+description: "Template | Demonstrates how to control experiments via a single YAML file"
+
+data:
+  # Set data source type:
+  #   - original: loads from data/{split}/color and data/{split}/depth_raw
+  #   - preprocessed: loads from results/preprocessing/... (food-only RGB + masked depth)
+  type: preprocessed
+
+  # Dataloader + batching
+  batch_size: 24
+  val_split: 0.15
+  num_workers: 4
+
+  # Optional global resize before model input (height, width)
+  resize: [240, 320]
+
+  # Paths (use {split} placeholder)
+  # For original data:
+  #   rgb_dir: data/{split}/color
+  #   depth_dir: data/{split}/depth_raw
+  # For preprocessed hybrid data (recommended):
+  rgb_dir: results/preprocessing/hybrid/{split}
+  depth_dir: results/preprocessing/hybrid/{split}
+
+  # Train labels CSV (used for train split only)
+  csv_path: data/nutrition5k_train.csv
+
+  # For tracking only (shown in logs); does not trigger preprocessing
+  preprocessing_method: hybrid # choices: null | hybrid
+
+  # Whether to load a binary segmentation mask channel alongside RGB/Depth
+  # - When using preprocessed hybrid outputs with food-only RGB and masked depth, mask is optional.
+  use_mask: false
+  mask_dir: null # e.g., results/preprocessing/hybrid/{split}
+
+  # Optional augmentation controls (applies when enable_augmentation=true)
+  enable_augmentation: false
+  aug_size: [336, 448]
+  aug_crop_size: [320, 430]
+  aug_hflip_p: 0.5
+  aug_brightness: 0.1
+  aug_contrast: 0.1
+  aug_saturation: 0.05
+
+model:
+  # Model family
+  #   - early_fusion: concatenate RGB+Depth (and optional mask) as channels
+  #   - late_fusion: separate towers for RGB/Depth then fuse features
+  #   - multiscale_fusion: fuse features across multiple resolutions
+  #   - volume_based: physics-informed variant (reserved)
+  type: early_fusion
+
+  # Input channel count:
+  #   - With preprocessed hybrid RGB (3) + masked depth (1): 4
+  #   - If also using mask as channel: +1
+  input_channels: 4
+  dropout_rate: 0.4
+  variant: baseline # choices: baseline | res_se_dilated
+
+training:
+  epochs: 50
+  learning_rate: 0.001
+  optimizer: adam
+  weight_decay: 0.0001
+
+  # Scheduler
+  scheduler_type: reduce_on_plateau # choices: null | reduce_on_plateau
+  scheduler_patience: 5
+  scheduler_factor: 0.5
+
+  # Early stopping
+  early_stopping_patience: 10
+
+  # Checkpointing
+  save_frequency: 5
+
+output_dir: results/experiments
+seed: 42
